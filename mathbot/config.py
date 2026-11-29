@@ -124,7 +124,7 @@ TURSO_AUTH_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "").strip()
 # Uni .env / hosting sozlamalariga TURBO_CHANNEL_ID qilib yozing.
 COURSES = {
     "turbo_4_0": {
-        "name": "Turbo 5.0 MS",
+        "name": "Turbo 6.0",
         "group_link": "https://t.me/+U0a_NalUzd8zMzBi",
         "channel": os.getenv("TURBO_CHANNEL_ID", "").strip() or "@turbomathka",
     },
