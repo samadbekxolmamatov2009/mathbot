@@ -417,6 +417,47 @@ async def _save_subscription_chat(message: Message):
         pass
 
 
+@router.message(Command("obuna_kanal"), F.chat.type == "private")
+async def boss_subscription_channel_by_id(message: Message, command: CommandObject):
+    """Kanalga o'zi post qila olmaydigan Boss uchun: kanal ID'sini shaxsiy chatda
+    yuborib, FAQAT obuna tekshiruvini shu kanalga bog'lash (hisobot/hazil kanaliga
+    tegmaydi). Masalan: /obuna_kanal -1001234567890"""
+    if not is_boss(message.from_user.id):
+        return
+    from config import COURSES
+    arg = (command.args or "").strip()
+    current = await db.get_setting(f"subscription_channel_{next(iter(COURSES))}")
+    if not arg or not arg.lstrip("-").isdigit():
+        await message.answer(
+            "Kanal ID sini yozing: <code>/obuna_kanal -1001234567890</code>\n"
+            "(ID ni /guruhlar orqali yoki kanaldagi istalgan postni botga forward qilib ko'rishingiz mumkin)\n\n"
+            f"Hozirgi obuna kanali: <code>{current or 'sozlanmagan'}</code>",
+            parse_mode="HTML",
+        )
+        return
+    chat_id = int(arg)
+    try:
+        chat = await message.bot.get_chat(chat_id)
+        await message.bot.get_chat_member(chat_id, message.bot.id)
+    except Exception as e:
+        await message.answer(
+            f"❌ Bot bu kanalga kira olmayapti: {e}\nBotni kanalga admin qilib qo'shing va ID ni tekshiring."
+        )
+        return
+    if await _is_removal_channel(str(chat_id)):
+        await message.answer("Bu — yopiq (o'chirish) kanali, obuna uchun ishlatib bo'lmaydi.")
+        return
+    for course_key in COURSES:
+        await db.set_setting(f"subscription_channel_{course_key}", str(chat_id))
+    names = ", ".join(c["name"] for c in COURSES.values())
+    await message.answer(
+        f"✅ Endi <b>{names}</b> kursiga faqat <b>{chat.title or chat_id}</b> a'zolari "
+        f"ro'yxatdan o'ta oladi.\nKanal ID: <code>{chat_id}</code>\n\n"
+        "Hisobot/hazil kanaliga tegilmadi.",
+        parse_mode="HTML",
+    )
+
+
 @router.message(Command("obuna_shu_yerga"), F.chat.type.in_({"group", "supergroup"}))
 async def boss_subscription_here_group(message: Message):
     if not message.from_user or not is_boss(message.from_user.id):
