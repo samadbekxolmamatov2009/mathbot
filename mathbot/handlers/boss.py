@@ -982,3 +982,53 @@ async def boss_score_command(message: Message, command: CommandObject):
         f"Joriy jami ball: <b>{coins['total']}</b>",
         parse_mode="HTML",
     )
+
+
+# ---------- Databaseni tozalash: /database_tozala ----------
+# Butunlay QAYTARIB BO'LMAYDI. O'quvchilar, test natijalari, davomat va
+# reyting/coin ma'lumotlarini o'chiradi. Admin ro'yxati, Boss ID, kanal/guruh
+# sozlamalari, test shablonlari (tests/aplus_tests/special_tasks) va boshqa
+# bot_settings qiymatlari SAQLANIB QOLADI - tasdiqlash tugmasi orqali ikki
+# bosqichda ishlaydi, tasodifiy bosilib ketmasligi uchun.
+
+@router.message(Command("database_tozala"), F.chat.type == "private")
+async def boss_wipe_db_prompt(message: Message):
+    if not is_boss(message.from_user.id):
+        return
+    counts = await db.get_wipe_preview_counts()
+    lines = "\n".join(f"• {name}: {cnt}" for name, cnt in counts.items())
+    await message.answer(
+        "⚠️ <b>DIQQAT!</b> Bu amal QAYTARIB BO'LMAYDI.\n\n"
+        "O'chiriladigan ma'lumotlar:\n"
+        f"{lines}\n\n"
+        "✅ SAQLANIB QOLADI: admin ro'yxati, Boss ID, kanal/guruh sozlamalari, "
+        "test shablonlari (tests/aplus/maxsus topshiriqlar), hazillar.\n\n"
+        "Rostdan ham hammasini o'chirishni xohlaysizmi?",
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="✅ Ha, albatta tozala", callback_data="wipe_db:confirm"),
+            InlineKeyboardButton(text="❌ Bekor qilish", callback_data="wipe_db:cancel"),
+        ]]),
+    )
+
+
+@router.callback_query(F.data == "wipe_db:cancel")
+async def boss_wipe_db_cancel(callback: CallbackQuery):
+    if not is_boss(callback.from_user.id):
+        await callback.answer()
+        return
+    await callback.answer("Bekor qilindi")
+    await callback.message.edit_text("❌ Bekor qilindi. Hech narsa o'chirilmadi.")
+
+
+@router.callback_query(F.data == "wipe_db:confirm")
+async def boss_wipe_db_confirm(callback: CallbackQuery):
+    if not is_boss(callback.from_user.id):
+        await callback.answer()
+        return
+    await db.wipe_student_data()
+    await callback.answer("Tozalandi")
+    await callback.message.edit_text(
+        "✅ O'quvchilar, test natijalari, davomat va reyting/coin ma'lumotlari butunlay o'chirildi.\n"
+        "Admin, Boss va kanal/guruh sozlamalari o'zgarishsiz qoldi."
+    )

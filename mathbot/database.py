@@ -453,6 +453,52 @@ async def count_users_by_role():
             return await cursor.fetchall()
 
 
+_WIPE_TABLES_LABELS = {
+    "users": "Ro'yxatdan o'tganlar",
+    "attendance_sessions": "Davomat sessiyalari",
+    "attendance_records": "Davomat yozuvlari",
+    "test_submissions": "Oddiy test natijalari",
+    "aplus_submissions": "A+ test natijalari",
+    "score_adjustments": "Qo'lda ball o'zgartirishlar",
+}
+
+
+async def get_wipe_preview_counts() -> dict:
+    """/database_tozala tasdiqlashdan oldin nechta qator o'chishini ko'rsatish uchun."""
+    await ensure_call_marks_table()
+    counts = {}
+    async with aiosqlite.connect(DB_PATH) as db:
+        await _ensure_admin_notes(db)
+        for table, label in _WIPE_TABLES_LABELS.items():
+            async with db.execute(f"SELECT COUNT(*) FROM {table}") as cursor:
+                row = await cursor.fetchone()
+                counts[label] = row[0] if row else 0
+    return counts
+
+
+async def wipe_student_data():
+    """O'quvchilar, test natijalari, davomat va reyting/coin ma'lumotlarini butunlay
+    o'chiradi. Admin ro'yxati, Boss ID, kanal/guruh sozlamalari, test shablonlari
+    (tests/aplus_tests/special_tasks) va boshqa bot_settings qiymatlari SAQLANIB QOLADI -
+    bu amaldan keyin hech narsani qayta sozlash shart emas. QAYTARIB BO'LMAYDI."""
+    await ensure_call_marks_table()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await _ensure_admin_notes(db)
+        for table in (
+            "users",
+            "attendance_sessions",
+            "attendance_records",
+            "pending_absence_reasons",
+            "test_submissions",
+            "aplus_submissions",
+            "score_adjustments",
+            "panel_call_marks",
+            "admin_notes",
+        ):
+            await db.execute(f"DELETE FROM {table}")
+        await db.commit()
+
+
 async def delete_user(telegram_id: int):
     async with aiosqlite.connect(DB_PATH) as db:
         cursor = await db.execute(
