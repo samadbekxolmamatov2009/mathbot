@@ -46,30 +46,6 @@ def _regrade_line(payload: dict) -> str:
         f"hisoblandi ({regrade.get('changed', 0)} tasining bali o'zgardi).\n\n"
     )
 
-@router.message(F.text.in_({"📝 Test yaratish", "📝 Javoblarni yozish"}))
-async def open_admin_test_app(message: Message):
-    if not is_admin(message.from_user.id):
-        return
-
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="📝 Javoblarni belgilash",
-                    web_app=WebAppInfo(
-                        url=f"{WEBAPP_BASE}/admin.html?role={_role_param(message.from_user.id)}&t={int(time.time())}"
-                    ),
-                )
-            ]
-        ]
-    )
-    await message.answer(
-        "Quyidagi tugma orqali 30 ta savolning to'g'ri javoblarini belgilang.\n"
-        "Tasdiqlagach, sizga test kodi beriladi.",
-        reply_markup=kb,
-    )
-
-
 @router.message(F.web_app_data)
 async def handle_web_app_data(message: Message):
     if not is_admin(message.from_user.id):
@@ -89,7 +65,7 @@ async def handle_web_app_data(message: Message):
             f"✅ <b>Test muvaffaqiyatli {action}!</b>\n\n"
             f"{name_line}"
             f"{_regrade_line(payload)}"
-            "O'quvchilar \"📝 Test yuborish\" tugmasi orqali mavzuni ro'yxatdan tanlab ishlay oladi.",
+            "O'quvchilar \"📤 Vazifani yuborish\" tugmasi orqali mavzuni ro'yxatdan tanlab ishlay oladi.",
             parse_mode="HTML",
             reply_markup=admin_menu_keyboard(message.from_user.id),
         )
@@ -102,7 +78,7 @@ async def handle_web_app_data(message: Message):
             f"✅ <b>A+ test muvaffaqiyatli {action}!</b>\n\n"
             f"{name_line}"
             f"{_regrade_line(payload)}"
-            "O'quvchilar \"➕ A+ ishlash\" tugmasi orqali mavzuni ro'yxatdan tanlab ishlay oladi.",
+            "O'quvchilar \"📤 Vazifani yuborish\" tugmasi orqali mavzuni ro'yxatdan tanlab ishlay oladi.",
             parse_mode="HTML",
             reply_markup=admin_menu_keyboard(message.from_user.id),
         )
@@ -262,47 +238,5 @@ async def delete_all_tests_cancelled(callback: CallbackQuery):
 
 
 # ---------- O'quvchi: mavzular ro'yxatidan tanlab, Mini App'ni ochish ----------
-
-@router.message(F.text == "📝 Test yuborish")
-async def start_test_flow(message: Message, state: FSMContext):
-    user = await db.get_user(message.from_user.id)
-    if not user or not user["is_registered"]:
-        await message.answer("Iltimos, avval /start orqali ro'yxatdan o'ting.")
-        return
-
-    tests = await db.get_active_tests_for_students()
-    if not tests:
-        await message.answer("Hozircha faol test yo'q.")
-        return
-
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text=t["name"] or t["code"], callback_data=f"pick_test:{t['code']}")]
-            for t in tests
-        ]
-    )
-    await message.answer("📝 Test uchun mavzuni tanlang:", reply_markup=kb)
-
-
-@router.callback_query(F.data.startswith("pick_test:"))
-async def pick_test_callback(callback: CallbackQuery, state: FSMContext):
-    code = callback.data.split(":", 1)[1]
-    test = await db.get_test_by_code(code)
-
-    if not test or not test["is_active"]:
-        await callback.answer("Bu test endi mavjud emas.", show_alert=True)
-        return
-
-    await callback.answer()
-
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="📝 Testni boshlash",
-                    web_app=WebAppInfo(url=f"{TEST_WEBAPP_BASE}/?code={code}&t={int(time.time())}"),
-                )
-            ]
-        ]
-    )
-    await callback.message.answer("Quyidagi tugma orqali testni boshlang:", reply_markup=kb)
+# Bu endi handlers/assignments.py dagi "📤 Vazifani yuborish" (start_assignment_flow /
+# pick_combined_callback) orqali ishlaydi - oddiy va A+ testlar BITTA ro'yxatda.

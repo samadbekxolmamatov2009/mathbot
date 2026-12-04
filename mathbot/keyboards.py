@@ -13,10 +13,11 @@ ADMIN_MENU_TEXTS = {
     "🗑 Foydalanuvchini o'chirish",
     "👮 Adminlar",
     "📅 Davomat",
-    "📝 Test yaratish",
+    "📥 Vazifa joylash",
+    "📝 Test yaratish",         # eski tugma (telefonda menyu yangilanmaguncha)
     "📝 Javoblarni yozish",     # eski tugma (telefonda menyu yangilanmaguncha)
     "🗂 Mening testlarim",
-    "➕ A+ yaratish",
+    "➕ A+ yaratish",           # eski tugma (telefonda menyu yangilanmaguncha)
     "🗂 Mening A+ testlarim",
     "📋 Maxsus topshiriq yaratish",
     "🗑 Maxsus topshiriqni o'chirish",
@@ -34,8 +35,9 @@ BOSS_MENU_TEXTS = {
 }
 
 MAIN_MENU_TEXTS = {
-    "📝 Test yuborish",
-    "➕ A+ ishlash",
+    "📤 Vazifani yuborish",
+    "📝 Test yuborish",         # eski tugma (telefonda menyu yangilanmaguncha)
+    "➕ A+ ishlash",            # eski tugma (telefonda menyu yangilanmaguncha)
     "📋 Maxsus topshiriq yuborish",
     "📅 Davomat",
     "👤 Profil",
@@ -120,13 +122,10 @@ def admin_menu_keyboard(user_id=None, force_panel=False):
             ],
             [
                 KeyboardButton(text="📅 Davomat"),
-                KeyboardButton(text="📝 Test yaratish"),
+                KeyboardButton(text="📥 Vazifa joylash"),
             ],
             [
                 KeyboardButton(text="🗂 Mening testlarim"),
-            ],
-            [
-                KeyboardButton(text="➕ A+ yaratish"),
                 KeyboardButton(text="🗂 Mening A+ testlarim"),
             ],
             [
@@ -195,15 +194,14 @@ def main_menu_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
             [
-                KeyboardButton(text="📝 Test yuborish"),
-                KeyboardButton(text="➕ A+ ishlash"),
-            ],
-            [
+                KeyboardButton(text="📤 Vazifani yuborish"),
                 KeyboardButton(text="📋 Maxsus topshiriq yuborish"),
-                KeyboardButton(text="📅 Davomat"),
             ],
             [
+                KeyboardButton(text="📅 Davomat"),
                 KeyboardButton(text="👤 Profil"),
+            ],
+            [
                 KeyboardButton(text="🏆 Reyting"),
             ],
             [

@@ -43,7 +43,7 @@ async def keep_webapp_alive_loop():
 import database as db
 from joke_schedule import get_all_jokes, get_overrides as get_joke_overrides, is_joke_date
 from database import init_db
-from handlers import registration, admin, menu, attendance, tests, aplus, special_task, boss
+from handlers import registration, admin, menu, attendance, tests, aplus, special_task, boss, assignments
 from middlewares import SubscriptionCheckMiddleware
 from pdf_report import generate_period_report, generate_test_results_report
 from quiz_structure import DEFAULT_TOTAL_QUESTIONS
@@ -335,6 +335,7 @@ async def main():
     dp.include_router(attendance.router)
     dp.include_router(tests.router)
     dp.include_router(aplus.router)
+    dp.include_router(assignments.router)
     dp.include_router(menu.router)
 
     await bot.delete_webhook(drop_pending_updates=True)
