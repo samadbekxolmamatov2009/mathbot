@@ -31,32 +31,6 @@ def _role_param(user_id: int) -> str:
     return "boss" if is_boss(user_id) else "admin"
 
 
-# ---------- Admin: A+ testini Mini App orqali yaratish ----------
-
-@router.message(F.text == "➕ A+ yaratish")
-async def open_admin_aplus_app(message: Message):
-    if not is_admin(message.from_user.id):
-        return
-
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="➕ A+ savollarini kiritish",
-                    web_app=WebAppInfo(
-                        url=f"{WEBAPP_BASE}/aplus_admin.html?role={_role_param(message.from_user.id)}&t={int(time.time())}"
-                    ),
-                )
-            ]
-        ]
-    )
-    await message.answer(
-        "Quyidagi tugma orqali A+ (yozma javobli) savollarning to'g'ri javoblarini kiriting.\n"
-        "Tasdiqlagach, sizga test kodi beriladi.",
-        reply_markup=kb,
-    )
-
-
 def _aplus_status_label(test) -> str:
     if not test["is_active"]:
         return "🗑 Bekor qilingan"
@@ -209,47 +183,5 @@ async def delete_all_aplus_cancelled(callback: CallbackQuery):
 
 
 # ---------- O'quvchi: mavzular ro'yxatidan tanlab, Mini App'ni ochish ----------
-
-@router.message(F.text == "➕ A+ ishlash")
-async def start_aplus_flow(message: Message, state: FSMContext):
-    user = await db.get_user(message.from_user.id)
-    if not user or not user["is_registered"]:
-        await message.answer("Iltimos, avval /start orqali ro'yxatdan o'ting.")
-        return
-
-    tests = await db.get_active_aplus_tests_for_students()
-    if not tests:
-        await message.answer("Hozircha faol A+ test yo'q.")
-        return
-
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text=t["name"] or t["code"], callback_data=f"pick_aplus:{t['code']}")]
-            for t in tests
-        ]
-    )
-    await message.answer("➕ A+ uchun mavzuni tanlang:", reply_markup=kb)
-
-
-@router.callback_query(F.data.startswith("pick_aplus:"))
-async def pick_aplus_callback(callback: CallbackQuery, state: FSMContext):
-    code = callback.data.split(":", 1)[1]
-    test = await db.get_aplus_test_by_code(code)
-
-    if not test or not test["is_active"]:
-        await callback.answer("Bu test endi mavjud emas.", show_alert=True)
-        return
-
-    await callback.answer()
-
-    kb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="➕ A+ ni boshlash",
-                    web_app=WebAppInfo(url=f"{TEST_WEBAPP_BASE}/aplus.html?code={code}&t={int(time.time())}"),
-                )
-            ]
-        ]
-    )
-    await callback.message.answer("Quyidagi tugma orqali A+ ni boshlang:", reply_markup=kb)
+# Bu endi handlers/assignments.py dagi "📤 Vazifani yuborish" (start_assignment_flow /
+# pick_combined_callback) orqali ishlaydi - oddiy va A+ testlar BITTA ro'yxatda.
