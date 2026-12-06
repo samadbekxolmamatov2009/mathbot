@@ -113,10 +113,10 @@ async def start_assignment_flow(message: Message, state: FSMContext):
         return
 
     rows = [
-        [InlineKeyboardButton(text=f"📝 {t['name'] or t['code']}", callback_data=f"pick_combined:oddiy:{t['code']}")]
+        [InlineKeyboardButton(text=t["name"] or t["code"], callback_data=f"pick_combined:oddiy:{t['code']}")]
         for t in oddiy_tests
     ] + [
-        [InlineKeyboardButton(text=f"➕ {t['name'] or t['code']}", callback_data=f"pick_combined:aplus:{t['code']}")]
+        [InlineKeyboardButton(text=t["name"] or t["code"], callback_data=f"pick_combined:aplus:{t['code']}")]
         for t in aplus_tests
     ]
     await message.answer("📤 Vazifa uchun mavzuni tanlang:", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
