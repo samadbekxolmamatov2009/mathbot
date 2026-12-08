@@ -588,7 +588,7 @@ async def boss_report_test(message: Message):
 # obuna tekshiruvi ham, haftalik hisobot ham shu guruhga o'tadi.
 
 import json as _json
-from joke_schedule import add_extra_date, add_joke, clear_skips, get_all_jokes, next_joke_time, parse_date, skip_date
+from joke_schedule import add_extra_date, add_joke, clear_all_jokes, clear_skips, get_all_jokes, next_joke_time, parse_date, restore_base_jokes, skip_date
 
 
 async def _remember_chat(chat):
@@ -734,6 +734,13 @@ async def boss_show_joke(message: Message):
     if not is_boss(message.from_user.id):
         return
     jokes = await get_all_jokes()
+    if not jokes:
+        await message.answer(
+            "Hozircha hech qanday hazil yo'q (tozalangan).\n"
+            "Yangi hazil qo'shish: /hazil_add (matn)\n"
+            "Eskilarini qaytarish: /hazil_tozala qaytar"
+        )
+        return
     from timezone_utils import now_tashkent
     WEEKDAYS = ["Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba"]
     now = now_tashkent()
@@ -751,7 +758,8 @@ async def boss_show_joke(message: Message):
         f"{jokes[index]}\n\n"
         "Hozir guruhga yuborish: /hazil_yubor\nKeyingi hazilni almashtirish: /hazil_change\n"
         "Yangi hazil qo'shish: /hazil_add (matn)\n"
-        "To'xtatish: /hazil_stop | Yoqish: /hazil_continue",
+        "To'xtatish: /hazil_stop | Yoqish: /hazil_continue\n"
+        "Barchasini tozalash: /hazil_tozala",
         parse_mode="HTML",
     )
     if sticker:
@@ -807,10 +815,10 @@ async def boss_cancel_joke(message: Message, command: CommandObject):
     await skip_date(target, today)
     nxt = await next_joke_time(now, sent_today)
     jokes = await get_all_jokes()
-    index = int(await db.get_setting("joke_index", "0") or 0) % len(jokes)
+    queue_line = f" ({int(await db.get_setting('joke_index', '0') or 0) % len(jokes) + 1}-hazil — navbat joyida turibdi)" if jokes else ""
     await message.answer(
         f"🚫 {target[8:10]}.{target[5:7]}.{target[:4]} kuni hazil <b>yuborilmaydi</b>.\n"
-        f"📅 Keyingi hazil: <b>{_fmt_joke_day(nxt) if nxt else '-'}</b> ({index + 1}-hazil — navbat joyida turibdi).\n\n"
+        f"📅 Keyingi hazil: <b>{_fmt_joke_day(nxt) if nxt else '-'}</b>{queue_line}.\n\n"
         "Qaytarish: /hazil_cancel qaytar\nBoshqa kunga qo'yish: /hazil_kun 22.10",
         parse_mode="HTML",
     )
@@ -849,6 +857,9 @@ async def boss_change_joke(message: Message, command: CommandObject):
     if not is_boss(message.from_user.id):
         return
     jokes = await get_all_jokes()
+    if not jokes:
+        await message.answer("Hozircha hech qanday hazil yo'q. Avval /hazil_add bilan qo'shing.")
+        return
     arg = (command.args or "").strip()
     if arg:
         if not arg.isdigit() or not 1 <= int(arg) <= len(jokes):
@@ -871,6 +882,9 @@ async def boss_change_joke(message: Message, command: CommandObject):
 
 async def _set_next_joke(message: Message, index: int):
     jokes = await get_all_jokes()
+    if not jokes:
+        await message.answer("Hozircha hech qanday hazil yo'q. Avval /hazil_add bilan qo'shing.")
+        return
     await db.set_setting("joke_index", str(index))
     await message.answer(
         f"✅ Keyingi hazil: <b>{index + 1}-chi</b>. Vaqti kelganda shu yuboriladi "
@@ -886,6 +900,9 @@ async def boss_change_joke_pick(callback: CallbackQuery):
         await callback.answer()
         return
     jokes = await get_all_jokes()
+    if not jokes:
+        await callback.answer("Hozircha hech qanday hazil yo'q.", show_alert=True)
+        return
     index = int(callback.data.split(":", 1)[1]) % len(jokes)
     await callback.answer("Saqlandi")
     await _set_next_joke(callback.message, index)
@@ -918,6 +935,9 @@ async def boss_send_joke_now(message: Message):
         await message.answer("🚫 Hazil yuborish hozir to'xtatilgan. Yoqish: /hazil_continue")
         return
     jokes = await get_all_jokes()
+    if not jokes:
+        await message.answer("Hozircha hech qanday hazil yo'q. Avval /hazil_add bilan qo'shing.")
+        return
     index = int(await db.get_setting("joke_index", "0") or 0) % len(jokes)
     channel = await db.get_setting("report_channel_id", REPORT_CHANNEL)
     try:
@@ -937,6 +957,50 @@ async def boss_send_joke_now(message: Message):
     await message.answer(
         f"✅ {index + 1}-hazil guruhga yuborildi. Navbat keyingi hazilga o'tdi "
         f"(keyingisi: {(index + 1) % len(jokes) + 1}-chi)."
+    )
+
+
+@router.message(Command("hazil_tozala"), F.chat.type == "private")
+async def boss_clear_jokes(message: Message, command: CommandObject):
+    """Barcha hazillarni tozalaydi (kodda yozilganlari ham, /hazil_add bilan qo'shilganlari ham).
+    /hazil_tozala qaytar - kodda yozilgan eski hazillarni qaytaradi (qo'shilganlar qaytmaydi)."""
+    if not is_boss(message.from_user.id):
+        return
+    arg = (command.args or "").strip().lower()
+    if arg in ("qaytar", "bekor", "off"):
+        await restore_base_jokes()
+        await message.answer("✅ Eski (kodda yozilgan) hazillar qaytarildi.")
+        return
+    await message.answer(
+        "⚠️ Barcha hazillar (eskilari ham, qo'shganlaringiz ham) o'chiriladi.\n"
+        "Rostdan ham tozalaymizmi?",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="✅ Ha, tozala", callback_data="jokes_clear:confirm"),
+            InlineKeyboardButton(text="❌ Bekor qilish", callback_data="jokes_clear:cancel"),
+        ]]),
+    )
+
+
+@router.callback_query(F.data == "jokes_clear:cancel")
+async def boss_clear_jokes_cancel(callback: CallbackQuery):
+    if not is_boss(callback.from_user.id):
+        await callback.answer()
+        return
+    await callback.answer("Bekor qilindi")
+    await callback.message.edit_text("❌ Bekor qilindi. Hazillar tegilmadi.")
+
+
+@router.callback_query(F.data == "jokes_clear:confirm")
+async def boss_clear_jokes_confirm(callback: CallbackQuery):
+    if not is_boss(callback.from_user.id):
+        await callback.answer()
+        return
+    await clear_all_jokes()
+    await callback.answer("Tozalandi")
+    await callback.message.edit_text(
+        "✅ Barcha hazillar tozalandi.\n"
+        "Yangi hazil qo'shish: /hazil_add (matn)\n"
+        "Eskilarini qaytarish: /hazil_tozala qaytar"
     )
 
 

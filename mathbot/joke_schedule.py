@@ -92,15 +92,19 @@ def parse_date(text: str, now):
 
 
 EXTRA_JOKES_KEY = "extra_jokes"
+BASE_JOKES_DISABLED_KEY = "jokes_base_disabled"
 
 
 async def get_all_jokes() -> list:
-    """config.JOKES (kodda yozilgan) + Boss /hazil_add bilan qo'shgan hazillar (bazada saqlanadi)."""
+    """config.JOKES (kodda yozilgan, agar /hazil_tozala bilan o'chirilmagan bo'lsa) +
+    Boss /hazil_add bilan qo'shgan hazillar (bazada saqlanadi)."""
     try:
         extra = json.loads(await db.get_setting(EXTRA_JOKES_KEY) or "[]")
     except ValueError:
         extra = []
-    return JOKES + extra
+    base_disabled = await db.get_setting(BASE_JOKES_DISABLED_KEY) == "1"
+    base = [] if base_disabled else JOKES
+    return base + extra
 
 
 async def add_joke(text: str):
@@ -110,3 +114,15 @@ async def add_joke(text: str):
         extra = []
     extra.append(text)
     await db.set_setting(EXTRA_JOKES_KEY, json.dumps(extra, ensure_ascii=False))
+
+
+async def clear_all_jokes():
+    """Barcha hazillarni tozalaydi: kodda yozilgan (config.JOKES) ham yashiriladi,
+    /hazil_add bilan qo'shilganlar ham o'chadi. /hazil_tozala qaytar bilan qaytariladi."""
+    await db.set_setting(BASE_JOKES_DISABLED_KEY, "1")
+    await db.set_setting(EXTRA_JOKES_KEY, "[]")
+    await db.set_setting("joke_index", "0")
+
+
+async def restore_base_jokes():
+    await db.set_setting(BASE_JOKES_DISABLED_KEY, "0")
