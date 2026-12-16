@@ -779,14 +779,25 @@ async def get_all_tests(limit: int = 15):
             return await cursor.fetchall()
 
 
-async def get_active_tests_for_students():
+async def get_active_tests_for_students(telegram_id: int | None = None):
     """O'quvchilarga mavzu sifatida ko'rsatiladigan FAOL testlar ro'yxati -
     kod kerak emas, shuning uchun tugagan (deadline o'tgan) testlar ham
-    kiradi (kech topshirish 75% bilan hali ham mumkin)."""
+    kiradi (kech topshirish 75% bilan hali ham mumkin). telegram_id berilsa,
+    shu o'quvchi ALLAQACHON topshirgan testlar ro'yxatdan chiqarib tashlanadi -
+    aks holda o'quvchilar qaysini ishlagan, qaysini ishlamaganini chalkashtirib
+    yuborishadi."""
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
+        if telegram_id is None:
+            async with db.execute(
+                "SELECT * FROM tests WHERE is_active = 1 ORDER BY id ASC"
+            ) as cursor:
+                return await cursor.fetchall()
         async with db.execute(
-            "SELECT * FROM tests WHERE is_active = 1 ORDER BY id ASC"
+            """SELECT * FROM tests WHERE is_active = 1 AND id NOT IN (
+                   SELECT test_id FROM test_submissions WHERE telegram_id = ?
+               ) ORDER BY id ASC""",
+            (telegram_id,),
         ) as cursor:
             return await cursor.fetchall()
 
@@ -995,14 +1006,23 @@ async def get_all_aplus_tests(limit: int = 15):
             return await cursor.fetchall()
 
 
-async def get_active_aplus_tests_for_students():
+async def get_active_aplus_tests_for_students(telegram_id: int | None = None):
     """O'quvchilarga mavzu sifatida ko'rsatiladigan FAOL A+ testlar ro'yxati -
     kod kerak emas, tugaganlari ham kiradi (kech topshirish 75% bilan hali
-    ham mumkin)."""
+    ham mumkin). telegram_id berilsa, shu o'quvchi allaqachon topshirgan
+    testlar ro'yxatdan chiqarib tashlanadi."""
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
+        if telegram_id is None:
+            async with db.execute(
+                "SELECT * FROM aplus_tests WHERE is_active = 1 ORDER BY id ASC"
+            ) as cursor:
+                return await cursor.fetchall()
         async with db.execute(
-            "SELECT * FROM aplus_tests WHERE is_active = 1 ORDER BY id ASC"
+            """SELECT * FROM aplus_tests WHERE is_active = 1 AND id NOT IN (
+                   SELECT test_id FROM aplus_submissions WHERE telegram_id = ?
+               ) ORDER BY id ASC""",
+            (telegram_id,),
         ) as cursor:
             return await cursor.fetchall()
 

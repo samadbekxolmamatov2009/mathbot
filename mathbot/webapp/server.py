@@ -1522,9 +1522,13 @@ async def panel_remove_student_handler(request: web.Request):
         if removal_channel:
             code = await _kick_from_chat(removal_channel, telegram_id)
             if code:
-                # Guruhdan allaqachon chiqarilgan bo'lishi mumkin (qayta urinsa baribir ishlaydi)
-                return web.json_response({"error": "extra_" + code, "group": group}, status=409)
-            extra = "removed"
+                # Bu qo'shimcha/ixtiyoriy kanal - noto'g'ri sozlangan bo'lsa ham asosiy
+                # guruhdan o'chirishni (va botdan o'chirishni) to'xtatib qo'ymaymiz.
+                log.warning("Yopiq kanaldan chiqarilmadi (%s -> %s): %s - asosiy o'chirish davom etadi",
+                            telegram_id, removal_channel, code)
+                extra = "failed:" + code
+            else:
+                extra = "removed"
 
     await db.add_panel_note(
         telegram_id, actor,
