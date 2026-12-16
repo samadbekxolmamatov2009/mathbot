@@ -938,7 +938,9 @@
         .then(function (data) {
           haptic("ok");
           var g = data.group === "removed" ? "guruhdan ✓" : (data.group === "skipped" ? "guruhga tegilmadi" : "guruh sozlanmagan");
-          toast("O'chirildi: botdan ✓, " + g + (data.channel === "removed" ? ", kanaldan ✓" : ""));
+          var ch = data.channel === "removed" ? ", kanaldan ✓"
+            : (String(data.channel || "").indexOf("failed:") === 0 ? ", yopiq kanaldan chiqarib bo'lmadi" : "");
+          toast("O'chirildi: botdan ✓, " + g + ch);
           var card = document.querySelector('.card[data-id="' + id + '"]');
           if (card) { card.remove(); state.total = Math.max(0, state.total - 1); state.offset = Math.max(0, state.offset - 1); }
           current = null; sheet.hidden = true; backdrop.hidden = true; document.body.classList.remove("sheet-open");

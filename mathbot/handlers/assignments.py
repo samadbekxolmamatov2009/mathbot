@@ -106,10 +106,10 @@ async def start_assignment_flow(message: Message, state: FSMContext):
         await message.answer("Iltimos, avval /start orqali ro'yxatdan o'ting.")
         return
 
-    oddiy_tests = await db.get_active_tests_for_students()
-    aplus_tests = await db.get_active_aplus_tests_for_students()
+    oddiy_tests = await db.get_active_tests_for_students(message.from_user.id)
+    aplus_tests = await db.get_active_aplus_tests_for_students(message.from_user.id)
     if not oddiy_tests and not aplus_tests:
-        await message.answer("Hozircha faol vazifa yo'q.")
+        await message.answer("Hozircha faol vazifa yo'q (yoki hammasini allaqachon topshirgansiz).")
         return
 
     rows = [
