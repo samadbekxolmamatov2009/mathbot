@@ -128,6 +128,11 @@ COURSES = {
         "group_link": "https://t.me/+U0a_NalUzd8zMzBi",
         "channel": os.getenv("TURBO_CHANNEL_ID", "").strip() or "@turbomathka",
     },
+    "turbo_7_0": {
+        "name": "Turbo 7.0",
+        "group_link": os.getenv("TURBO_7_GROUP_LINK", "").strip() or None,
+        "channel": os.getenv("TURBO_7_CHANNEL_ID", "").strip() or None,
+    },
 }
 
 # Obunani qayta tekshirish oralig'i (soniyalarda) - foydalanuvchi bot bilan

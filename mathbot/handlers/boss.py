@@ -394,48 +394,54 @@ async def boss_report_here_channel(message: Message):
     await _save_report_chat(message)
 
 
-# ---------- Obuna tekshiriladigan kanalni guruhning O'ZIDAN belgilash ----------
-# Boss Turbo guruhining ichida /obuna_shu_yerga deb yozadi - endi ro'yxatdan
-# o'tish va davomiy tekshiruv shu guruh a'zoligi bo'yicha bo'ladi.
+# ---------- Obuna tekshiriladigan kanalni tanlash: kurs bo'yicha ----------
+# Diqqat: endi bir nechta kurs bor (COURSES), shuning uchun har bir guruh/kanal
+# FAQAT bitta kursga bog'lanishi kerak - avvalgidek hammasiga baravar emas.
 
-async def _save_subscription_chat(message: Message):
+def _course_number_lines() -> list[str]:
     from config import COURSES
-    chat_id = str(message.chat.id)
-    if await _is_removal_channel(chat_id):
-        return
-    for course_key in COURSES:
-        await db.set_setting(f"subscription_channel_{course_key}", chat_id)
-    names = ", ".join(c["name"] for c in COURSES.values())
-    try:
-        await message.answer(
-            f"✅ Endi <b>{names}</b> kursiga faqat <b>shu guruh a'zolari</b> ro'yxatdan o'ta oladi.\n"
-            f"Guruh ID: <code>{chat_id}</code>\n\n"
-            "Bot shu guruhda admin bo'lishi shart.",
-            parse_mode="HTML",
-        )
-    except Exception:
-        pass
+    return [f"{i}. {data['name']}" for i, (key, data) in enumerate(COURSES.items(), start=1)]
+
+
+def _course_by_number(n: int):
+    from config import COURSES
+    items = list(COURSES.items())
+    if 1 <= n <= len(items):
+        return items[n - 1]
+    return None
 
 
 @router.message(Command("obuna_kanal"), F.chat.type == "private")
 async def boss_subscription_channel_by_id(message: Message, command: CommandObject):
     """Kanalga o'zi post qila olmaydigan Boss uchun: kanal ID'sini shaxsiy chatda
-    yuborib, FAQAT obuna tekshiruvini shu kanalga bog'lash (hisobot/hazil kanaliga
-    tegmaydi). Masalan: /obuna_kanal -1001234567890"""
+    yuborib, FAQAT shu KURSning obuna tekshiruvini shu kanalga bog'lash (hisobot/
+    hazil kanaliga tegmaydi). Masalan: /obuna_kanal 1 -1001234567890
+    (1 - qaysi kurs ekani, ro'yxat pastda)."""
     if not is_boss(message.from_user.id):
         return
     from config import COURSES
-    arg = (command.args or "").strip()
-    current = await db.get_setting(f"subscription_channel_{next(iter(COURSES))}")
-    if not arg or not arg.lstrip("-").isdigit():
-        await message.answer(
-            "Kanal ID sini yozing: <code>/obuna_kanal -1001234567890</code>\n"
-            "(ID ni /guruhlar orqali yoki kanaldagi istalgan postni botga forward qilib ko'rishingiz mumkin)\n\n"
-            f"Hozirgi obuna kanali: <code>{current or 'sozlanmagan'}</code>",
-            parse_mode="HTML",
-        )
+    args = (command.args or "").strip().split()
+
+    usage_lines = ["Kurslar ro'yxati:"] + _course_number_lines()
+    for i, (key, data) in enumerate(COURSES.items(), start=1):
+        cur = await db.get_setting(f"subscription_channel_{key}") or data.get("channel")
+        usage_lines.append(f"   Hozirgi obuna kanali: <code>{cur or 'sozlanmagan'}</code>")
+    usage_lines.append(
+        "\nFormat: <code>/obuna_kanal &lt;kurs raqami&gt; &lt;kanal ID&gt;</code>\n"
+        "Masalan: <code>/obuna_kanal 1 -1001234567890</code>\n"
+        "(ID ni /guruhlar orqali yoki kanaldagi istalgan postni botga forward qilib ko'rishingiz mumkin)"
+    )
+
+    if len(args) != 2 or not args[0].isdigit() or not args[1].lstrip("-").isdigit():
+        await message.answer("\n".join(usage_lines), parse_mode="HTML")
         return
-    chat_id = int(arg)
+
+    course = _course_by_number(int(args[0]))
+    if not course:
+        await message.answer("Bunday kurs raqami yo'q.\n\n" + "\n".join(usage_lines), parse_mode="HTML")
+        return
+    course_key, course_data = course
+    chat_id = int(args[1])
     try:
         chat = await message.bot.get_chat(chat_id)
         await message.bot.get_chat_member(chat_id, message.bot.id)
@@ -447,13 +453,11 @@ async def boss_subscription_channel_by_id(message: Message, command: CommandObje
     if await _is_removal_channel(str(chat_id)):
         await message.answer("Bu — yopiq (o'chirish) kanali, obuna uchun ishlatib bo'lmaydi.")
         return
-    for course_key in COURSES:
-        await db.set_setting(f"subscription_channel_{course_key}", str(chat_id))
-    names = ", ".join(c["name"] for c in COURSES.values())
+    await db.set_setting(f"subscription_channel_{course_key}", str(chat_id))
     await message.answer(
-        f"✅ Endi <b>{names}</b> kursiga faqat <b>{chat.title or chat_id}</b> a'zolari "
+        f"✅ Endi <b>{course_data['name']}</b> kursiga faqat <b>{chat.title or chat_id}</b> a'zolari "
         f"ro'yxatdan o'ta oladi.\nKanal ID: <code>{chat_id}</code>\n\n"
-        "Hisobot/hazil kanaliga tegilmadi.",
+        "Hisobot/hazil kanaliga va boshqa kurslarga tegilmadi.",
         parse_mode="HTML",
     )
 
@@ -462,12 +466,12 @@ async def boss_subscription_channel_by_id(message: Message, command: CommandObje
 async def boss_subscription_here_group(message: Message):
     if not message.from_user or not is_boss(message.from_user.id):
         return
-    await _save_subscription_chat(message)
+    await _set_subscription_chat_silent(message.bot, message.chat, message.from_user.id)
 
 
 @router.channel_post(Command("obuna_shu_yerga"))
 async def boss_subscription_here_channel(message: Message):
-    await _save_subscription_chat(message)
+    await _set_subscription_chat_silent(message.bot, message.chat, message.from_user.id)
 
 
 # ---------- Obuna guruhini GURUHGA HECH NARSA YOZMASDAN belgilash ----------
@@ -488,31 +492,82 @@ async def _is_removal_channel(chat_id) -> bool:
     return bool(rm) and str(rm) == str(chat_id)
 
 
+def _course_pick_keyboard(chat_id: int) -> InlineKeyboardMarkup:
+    from config import COURSES
+    rows = [
+        [InlineKeyboardButton(text=data["name"], callback_data=f"subchat_pick:{chat_id}:{key}")]
+        for key, data in COURSES.items()
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
 async def _set_subscription_chat_silent(bot, chat, boss_id: int):
     from config import COURSES
     chat_id = str(chat.id)
     if await _is_removal_channel(chat_id):
         return
-    for course_key in COURSES:
+
+    if len(COURSES) == 1:
+        # Bitta kurs bor paytdagi eski, to'g'ridan-to'g'ri xulq-atvor.
+        course_key, course_data = next(iter(COURSES.items()))
         await db.set_setting(f"subscription_channel_{course_key}", chat_id)
-    # Haftalik hisobot ham shu guruhga yuborilsin
-    await db.set_setting("report_channel_id", chat_id)
-    names = ", ".join(c["name"] for c in COURSES.values())
-    try:
-        member = await bot.get_chat_member(chat.id, boss_id)
-        check = f"✅ Tekshiruv ishlayapti (sizning holatingiz: {member.status})."
-    except Exception as e:
-        check = f"⚠️ Bot a'zolarni tekshira olmayapti: {e}\nBotni shu guruhda admin qiling."
+        await db.set_setting("report_channel_id", chat_id)
+        try:
+            member = await bot.get_chat_member(chat.id, boss_id)
+            check = f"✅ Tekshiruv ishlayapti (sizning holatingiz: {member.status})."
+        except Exception as e:
+            check = f"⚠️ Bot a'zolarni tekshira olmayapti: {e}\nBotni shu guruhda admin qiling."
+        try:
+            await bot.send_message(
+                boss_id,
+                f"🔒 <b>{course_data['name']}</b> kursiga endi faqat <b>{chat.title or chat_id}</b> a'zolari "
+                f"ro'yxatdan o'ta oladi.\n📊 Haftalik hisobot ham shu guruhga yuboriladi.\n"
+                f"Guruh ID: <code>{chat_id}</code>\n\n{check}",
+                parse_mode="HTML",
+            )
+        except Exception:
+            pass
+        return
+
+    # Bir nechta kurs bor - avtomatik hammasiga bog'lab bo'lmaydi, Boss'dan
+    # shu guruh/kanal AYNAN qaysi kursga tegishli ekanini so'raymiz.
     try:
         await bot.send_message(
             boss_id,
-            f"🔒 <b>{names}</b> kursiga endi faqat <b>{chat.title or chat_id}</b> a'zolari "
-            f"ro'yxatdan o'ta oladi.\n📊 Haftalik hisobot ham shu guruhga yuboriladi.\n"
-            f"Guruh ID: <code>{chat_id}</code>\n\n{check}",
+            f"🔒 <b>{chat.title or chat_id}</b> (ID: <code>{chat_id}</code>) qaysi kursning obuna "
+            "tekshiriladigan guruhi/kanali bo'lsin? (hisobot/hazil kanaliga tegilmaydi)",
             parse_mode="HTML",
+            reply_markup=_course_pick_keyboard(chat.id),
         )
     except Exception:
         pass
+
+
+@router.callback_query(F.data.startswith("subchat_pick:"))
+async def boss_subchat_pick(callback: CallbackQuery):
+    if not is_boss(callback.from_user.id):
+        await callback.answer()
+        return
+    from config import COURSES
+    _, chat_id_str, course_key = callback.data.split(":", 2)
+    if course_key not in COURSES:
+        await callback.answer("Noma'lum kurs", show_alert=True)
+        return
+    if await _is_removal_channel(chat_id_str):
+        await callback.answer("Bu yopiq (o'chirish) kanali, obuna uchun ishlatib bo'lmaydi.", show_alert=True)
+        return
+    await db.set_setting(f"subscription_channel_{course_key}", chat_id_str)
+    await callback.answer("Saqlandi")
+    try:
+        chat = await callback.bot.get_chat(int(chat_id_str))
+        title = chat.title or chat_id_str
+    except Exception:
+        title = chat_id_str
+    await callback.message.answer(
+        f"✅ <b>{COURSES[course_key]['name']}</b> kursiga endi faqat <b>{title}</b> a'zolari "
+        f"ro'yxatdan o'ta oladi.\nChat ID: <code>{chat_id_str}</code>",
+        parse_mode="HTML",
+    )
 
 
 @router.my_chat_member()
